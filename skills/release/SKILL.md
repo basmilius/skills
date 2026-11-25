@@ -178,13 +178,16 @@ Two deviations from release-notes' rendering step:
 - Write the **raw changelog markdown** (not wrapped in a ```` ```markdown ````
   fence) to `<scratchpad>/release-<slug-basename>-<version>.md`; that file
   becomes the release body via `--notes-file` in step 6.
-- Skip release-notes' "after the block" summary; the review gate below replaces it.
+- Skip release-notes' "after the block" summary; the review gate below replaces
+  it, and carries its breaking-change verdicts and fold counts.
 
 ## 5. Review gate (mandatory)
 
 Show the generated changelog (inside a ```` ```markdown ```` block) and state the
 plan in one line: **repo**, **version**, **pre-release or stable**, **target SHA
 (short)**, and the labeled **base** (e.g. `base: 1.4.0-beta.5 (previous beta)`).
+Below it, list every candidate of the breaking-change pass with its verdict and
+the follow-up commits folded per feature (release-notes steps 2 and 3).
 
 Then ask for explicit confirmation. Do **not** run `gh release create` until the
 user clearly approves ("yes", "ja", "ship it"). Edits requested -> revise the
