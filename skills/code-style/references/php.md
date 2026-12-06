@@ -114,6 +114,12 @@ unless the project explicitly requires them.
 - Method descriptions explain the caller's contract or a constraint that the
   name cannot convey. Do not leave a newly documented method with only author
   and version tags. Preserve `{@inheritdoc}` where it is the right description.
+- A constructor's PHPDoc opens with the summary line `<Class> constructor.`,
+  such as `Label constructor.`. This is a deliberate convention, not a
+  restating comment; never remove or rewrite it. A useful description may
+  follow it after a blank PHPDoc line.
+- `{@inheritdoc}` counts as the description, so one blank PHPDoc line separates
+  it from the tags that follow, `@author` included.
 - `@param` has only the type and name, without a description. Put any format,
   units, limits or meaning of `null` in the method description.
 - One blank PHPDoc line separates the description from tags. Consecutive
@@ -145,6 +151,8 @@ final readonly class Label
 {
 
     /**
+     * Label constructor.
+     *
      * Retains the original spelling for display.
      *
      * @param string $value

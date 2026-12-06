@@ -101,7 +101,9 @@ that convention stands. Keep the block, keep it short.
 
 **The description says what the name cannot.** One or two sentences on what the
 thing is for and what a caller has to know. If it only expands the name into a
-sentence, the block is better with the description gone.
+sentence, the block is better with the description gone. A fixed summary line
+that a language reference prescribes stays, such as `<Class> constructor.` on a
+PHP constructor (see `php.md`).
 
 **Tags carry type and name, not prose.** `@param int $limit` is complete. Add
 text only when it tells you something the signature cannot: a unit, a format, a
