@@ -137,7 +137,7 @@ html[data-host-background] .report-toolbar { background: var(--background); }
 .report-code { margin: 16px 0 0; }
 .report-code figcaption { margin-bottom: 6px; font: var(--text-code) / 1.4 var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
 .report-code pre { margin: 0; padding: 10px 0; overflow-x: auto; border-radius: 8px; background: var(--surface-sunken); font: var(--text-code) / 1.6 var(--font-mono); color: var(--text); }
-.report-code pre > span { display: block; padding: 0 14px; white-space: pre; }
+.report-code pre > span { display: block; min-height: 1lh; padding: 0 14px; white-space: pre; }
 .report-code [data-mark='hit'] { background: color-mix(in srgb, var(--status-needs-you) 14%, transparent); }
 .report-code [data-mark='add'] { background: color-mix(in srgb, var(--positive) 14%, transparent); }
 .report-code [data-mark='del'] { background: color-mix(in srgb, var(--status-error) 12%, transparent); }
