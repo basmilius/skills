@@ -141,6 +141,8 @@ html[data-host-background] .report-toolbar { background: var(--background); }
 .report-code [data-mark='hit'] { background: color-mix(in srgb, var(--status-needs-you) 14%, transparent); }
 .report-code [data-mark='add'] { background: color-mix(in srgb, var(--positive) 14%, transparent); }
 .report-code [data-mark='del'] { background: color-mix(in srgb, var(--status-error) 12%, transparent); }
+.report-token { color: var(--code-light); }
+[data-theme='dark'] .report-token { color: var(--code-dark); }
 .report-line-number { display: inline-block; width: 3em; color: var(--text-faint); user-select: none; }
 
 .report-main :where(code) { font: 0.9em var(--font-mono); overflow-wrap: anywhere; }

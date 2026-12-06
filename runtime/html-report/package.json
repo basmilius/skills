@@ -13,7 +13,8 @@
         "lucide-react": "1.61.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
-        "react-i18next": "17.1.9"
+        "react-i18next": "17.1.9",
+        "shiki": "4.6.0"
     },
     "devDependencies": {
         "@tailwindcss/cli": "4.3.3",

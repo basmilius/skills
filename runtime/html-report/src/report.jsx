@@ -525,6 +525,86 @@ const linesOf = (text) =>
         .replace(/^\n|\n\s*$/g, '')
         .split('\n');
 
+/* Extensions and short names onto the grammar names of Shiki; a name not in here is used as given. */
+const LANGUAGES = {
+    bash: 'shellscript',
+    cjs: 'javascript',
+    cts: 'typescript',
+    js: 'javascript',
+    mjs: 'javascript',
+    mts: 'typescript',
+    rs: 'rust',
+    sh: 'shellscript',
+    ts: 'typescript',
+    yml: 'yaml',
+    zsh: 'shellscript'
+};
+
+/** The grammar of a code block: its `lang`, or else the extension of its `file` without a `:line` suffix. */
+const languageOf = (lang, file) => {
+    if (lang !== undefined) {
+        return LANGUAGES[lang] ?? lang;
+    }
+
+    const name = String(file ?? '')
+        .replace(/:[\d-]+$/, '')
+        .split('/')
+        .pop();
+
+    if (/^\.env(\.|$)/.test(name)) {
+        return 'dotenv';
+    }
+
+    const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
+
+    return extension === undefined ? undefined : (LANGUAGES[extension] ?? extension);
+};
+
+/* FNV-1a, so the build and the browser find the tokens of a block under the same short key. */
+const hashOf = (text) => {
+    let hash = 0x811c9dc5;
+
+    for (let i = 0; i < text.length; i++) {
+        hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    }
+
+    return (hash >>> 0).toString(36);
+};
+
+let highlighter = null;
+
+/** Set by the build only: turns a language and code into lines of `[text, light, dark]` tokens, or null. */
+export function setHighlighter(highlight) {
+    highlighter = highlight;
+}
+
+/** The tokens of a block: highlighted during the build, then read from what the build wrote into the report. */
+const tokensOf = (language, code) => {
+    if (language === undefined) {
+        return null;
+    }
+
+    const store = (globalThis.__HTML_REPORT_CODE__ ??= {});
+    const key = `${language}:${hashOf(code)}`;
+
+    if (!(key in store) && highlighter !== null) {
+        store[key] = highlighter(language, code);
+    }
+
+    return store[key] ?? null;
+};
+
+const Tokens = ({ tokens }) =>
+    tokens.map(([text, light, dark], index) =>
+        light === undefined ? (
+            text
+        ) : (
+            <span key={index} className="report-token" style={{ '--code-light': light, '--code-dark': dark }}>
+                {text}
+            </span>
+        )
+    );
+
 /** A section with an `h2` that shows up in the contents. `aside` goes in the margin of a wide report, under the section in a narrow one. */
 export function Section({ title, id, toc, aside, children }) {
     const layout = useLayout();
@@ -717,19 +797,22 @@ export function Column({ title, children }) {
     );
 }
 
-/** A code excerpt. `start` numbers the lines, `highlight` marks lines by that number. */
-export function Code({ file, start, highlight = [], children }) {
+/** A code excerpt. `start` numbers the lines, `highlight` marks lines by that number. `lang` names the grammar; without it the extension of `file` does. */
+export function Code({ file, lang, start, highlight = [], children }) {
+    const lines = linesOf(children);
+    const tokens = tokensOf(languageOf(lang, file), lines.join('\n'));
+
     return (
         <figure className="report-code">
             {file !== undefined && <figcaption>{file}</figcaption>}
             <pre>
-                {linesOf(children).map((line, index) => {
+                {lines.map((line, index) => {
                     const number = (start ?? 1) + index;
 
                     return (
                         <span key={index} data-mark={highlight.includes(number) ? 'hit' : undefined}>
                             {start !== undefined && <span className="report-line-number">{number}</span>}
-                            {line}
+                            {tokens === null ? line : <Tokens tokens={tokens[index] ?? []} />}
                         </span>
                     );
                 })}
@@ -738,22 +821,32 @@ export function Code({ file, start, highlight = [], children }) {
     );
 }
 
-/** A unified diff: lines that start with `+` or `-` are colored. `start` numbers the lines of the new version; a removed line has no number. */
-export function Diff({ file, start, children }) {
+/** A unified diff: lines that start with `+` or `-` are colored. `start` numbers the lines of the new version; a removed line has no number. `lang` as in `Code`. */
+export function Diff({ file, lang, start, children }) {
+    const lines = linesOf(children);
+    const prefixes = lines.map((line) => (/^[+\- ]/.test(line) ? line[0] : ''));
+    const tokens = tokensOf(languageOf(lang, file), lines.map((line, index) => line.slice(prefixes[index].length)).join('\n'));
     let next = start ?? 1;
 
     return (
         <figure className="report-code">
             {file !== undefined && <figcaption>{file}</figcaption>}
             <pre>
-                {linesOf(children).map((line, index) => {
-                    const removed = line.startsWith('-');
+                {lines.map((line, index) => {
+                    const removed = prefixes[index] === '-';
                     const number = removed ? '' : next++;
 
                     return (
-                        <span key={index} data-mark={line.startsWith('+') ? 'add' : removed ? 'del' : undefined}>
+                        <span key={index} data-mark={prefixes[index] === '+' ? 'add' : removed ? 'del' : undefined}>
                             {start !== undefined && <span className="report-line-number">{number}</span>}
-                            {line}
+                            {tokens === null ? (
+                                line
+                            ) : (
+                                <>
+                                    {prefixes[index]}
+                                    <Tokens tokens={tokens[index] ?? []} />
+                                </>
+                            )}
                         </span>
                     );
                 })}

@@ -26,6 +26,7 @@ interface Server {
     render(element: unknown): string;
     iconMarkup(name: string): string | null;
     registerIcons(entries: Record<string, string>): void;
+    codeTokens(): Record<string, unknown>;
     staticIcon(name: string): unknown;
     setLanguage(lang: string): void;
 }
@@ -170,7 +171,7 @@ const runtimeModules: BunPlugin = {
 const temp = await mkdtemp(join(tmpdir(), 'html-report-'));
 const entry = join(temp, 'entry.js');
 
-await Bun.write(entry, `import report from ${JSON.stringify(input)};\nglobalThis.__HTML_REPORT_BUILT__ = ${JSON.stringify(built)};\nglobalThis.__HTML_REPORT_ASSETS__ = ${JSON.stringify(logos)};\nglobalThis.HtmlReport.registerIcons(${JSON.stringify(icons)});\nglobalThis.HtmlReport.hydrate(typeof report === 'function' ? globalThis.HtmlReport.modules.react.createElement(report) : report);\n`);
+await Bun.write(entry, `import report from ${JSON.stringify(input)};\nglobalThis.__HTML_REPORT_BUILT__ = ${JSON.stringify(built)};\nglobalThis.__HTML_REPORT_ASSETS__ = ${JSON.stringify(logos)};\nglobalThis.__HTML_REPORT_CODE__ = ${JSON.stringify(server.codeTokens())};\nglobalThis.HtmlReport.registerIcons(${JSON.stringify(icons)});\nglobalThis.HtmlReport.hydrate(typeof report === 'function' ? globalThis.HtmlReport.modules.react.createElement(report) : report);\n`);
 
 const result = await Bun.build({
     entrypoints: [entry],

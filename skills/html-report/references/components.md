@@ -47,13 +47,21 @@ the block lists the model, the provider and when the report was built.
 | `Milestones` + `Milestone` | `title`, `progress` (0 to 100), `status` | Progress per milestone; `children` is the date line. |
 | `Events` + `Event` | `time`, `title`, `tone` | A timeline of moments, such as an incident. |
 | `Columns` + `Column` | `title` | Side-by-side lists or text, such as what went well and what did not. |
-| `Code` | `file`, `start`, `highlight` | A code excerpt. `start` numbers the lines; `highlight` marks line numbers. |
-| `Diff` | `file`, `start` | A unified diff; `+` and `-` lines are colored. `start` numbers the lines of the new version; removed lines get no number. |
+| `Code` | `file`, `lang`, `start`, `highlight` | A code excerpt. `start` numbers the lines; `highlight` marks line numbers. |
+| `Diff` | `file`, `lang`, `start` | A unified diff; `+` and `-` lines are colored. `start` numbers the lines of the new version; removed lines get no number. |
 | `Plot` | `caption`, `xLabel`, `xFormat` | Wraps a chart or image with a caption. A `Chart.Root` directly inside gets its values as a collapsed table, stacked series included, so the numbers are readable without the chart. `xLabel` heads its first column (the data key otherwise); `xFormat` writes the x values. Dates show as a month, a day or a moment, as precise as the data. |
 
 `Code` and `Diff` take the code as a template string; a first and last empty line are
 dropped, so the code can start on the line after the backtick. Escape a backtick as
 `` \` `` and `${` as `\${` inside it.
+
+The build highlights the syntax of `Code` and `Diff`; the browser only shows the colors.
+The language comes from the extension of `file` (a `:86` suffix is fine, a `.env` file is
+`dotenv`), or from `lang` when there is no file or the extension says too little. Known:
+`css`, `dotenv`, `html`, `ini`, `javascript` (`js`), `json`, `jsx`, `php`, `rust` (`rs`),
+`scss`, `shellscript` (`bash`, `sh`, `zsh`), `sql`, `toml`, `tsx`, `typescript` (`ts`),
+`vue`, `yaml` (`yml`). Another language shows plain and the build warns; `lang="text"`
+keeps a block plain without the warning.
 
 The report styles plain HTML too: `<p>`, `<ul>`, `<ol>`, `<table>` (add `data-numeric` to
 `<th>` and `<td>` for right-aligned numbers), `<code>`, `<a>`, `<h3>`. Utility classes:
