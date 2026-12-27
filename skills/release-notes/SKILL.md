@@ -126,7 +126,7 @@ over what the users of this project notice, in this project's words, under the
 section it belongs in. Take its features and removals; take its fixes only
 when users of this project ran into the bug. Leave out what only matters to the
 dependency's own users. A bump across many releases does not get more room
-than the cap of step 4 allows.
+than any other area (step 4).
 
 When the repo has user documentation (a guide, docs site or help pages), read
 its diff over the range as well. It describes new behavior from the reader's
@@ -196,7 +196,7 @@ identical entries across commits.
 
 Select before you write. Put every remaining entry in a table in your
 scratchpad (`hash | area | section | keep, fold or drop | reason`) and write no
-sentence until it is complete; it makes the folding and the cap checkable.
+sentence until it is complete; it makes the folding and the selection checkable.
 
 Map each entry to a section:
 
@@ -229,10 +229,10 @@ Rules:
   several; a short flat list is fine for a small release.
 - A project may add or rename domain sections (e.g. **📊 Statistics**) via its
   `## Releasing` notes; use those and drop generic sections that do not fit.
-- **At most five entries per area.** Past that, merge small changes in one
-  area into one entry ("The palette, the menu and the shortcuts list follow
-  the focus.") and drop the ones fewest readers notice. Breaking changes and
-  Security are never capped. A reader scans a release; they do not study it.
+- **Keep each area short enough to scan.** Merge small changes in one area into
+  one entry ("The palette, the menu and the shortcuts list follow the focus.")
+  and drop the ones fewest readers notice. Breaking changes and Security always
+  stay complete. A reader scans a release; they do not study it.
 
 ## 5. Render
 
@@ -320,7 +320,7 @@ a walk through where every part of a redesign now sits.
   without a visible effect is dropped, or several of them become one line
   ("The machine frees what a disconnected client held on to.").
 - **The summary line adds something.** One sentence on one `>` line that
-  names at most three headline changes, by what the reader gets. A release
+  names the headline changes, by what the reader gets. A release
   with one or two entries has no theme; drop the summary there instead of
   repeating the entry.
 - **Your words, not the subject's.** Commit subjects have their own voice

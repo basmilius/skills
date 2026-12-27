@@ -24,15 +24,15 @@ export const useCounterStore = defineStore('counter', () => {
 ```
 
 ```vue
+<template>
+    <button @click="increment">{{ count }}</button>
+</template>
+
 <script setup lang="ts">
 import { useCounterStore } from '@/store/counter';
 
 const { count, increment } = useCounterStore();
 </script>
-
-<template>
-    <button @click="increment">{{ count }}</button>
-</template>
 ```
 
 Bootstrap once:

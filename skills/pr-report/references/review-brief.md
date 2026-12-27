@@ -25,10 +25,10 @@ How to work:
   scoping, concurrency, migrations and existing data, other callers of what changed,
   both clients when there are two, test coverage>.
 
-Return, in <language>, at most ~400 words: a verdict, a mergeability score 1-5,
-findings each with severity (blocking / important / minor), file:line and a one-line
-reason, separated into verified and assumed, and a manual test plan of at most five
-steps.
+Return, in <language>, only what the report needs: a verdict, a mergeability score
+1-5, findings each with severity (blocking / important / minor), file:line and a
+one-line reason, separated into verified and assumed, and a manual test plan with
+the steps that prove the change works.
 ```
 
 ## What to send per kind of change

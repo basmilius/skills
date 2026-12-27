@@ -206,8 +206,8 @@ via `FluxTableActions` › `FluxTooltip` › `FluxAction`.
 **Requirements and props.** `FluxDataTable` requires `items`, `limits` (a `number[]`
 of page-size options, e.g. `[10, 25, 50]`; omitting it is a type error), `page`,
 `per-page` and `total`. **Sticky headers are table-level:** set `is-sticky` on
-`FluxDataTable`/`FluxTable`, **not** on individual `FluxTableHeader`s (older code did;
-this version moved it to the table). Common `FluxTableHeader` props: `is-shrinking`
+`FluxDataTable`/`FluxTable`, **not** on individual `FluxTableHeader`s. Common
+`FluxTableHeader` props: `is-shrinking`
 (size to content, for icon/status/action columns), `is-sortable` (+ `:sort`/`@sort`),
 and column sizing via `:width` / `:min-width` / `:max-width`. `FluxTableCell` takes
 `content-direction="column"` to stack a label over a sub-label. For an empty state,
@@ -226,7 +226,7 @@ headers work) only applies when the `FluxDataTable`/`FluxTable`/`FluxCalendar` i
   `dashboard`).
 - No hero on a full table page. The title and actions come from the top bar (§6).
 - Set `is-filled` on full-height tables. With few rows it renders a filler row so
-  the column dividers reach the bottom (replaces the old `fill-columns` prop).
+  the column dividers reach the bottom.
 
 ```vue
 <!-- OrdersPage.vue: the table is the DIRECT child of FluxApplicationContent -->
@@ -307,12 +307,14 @@ async function remove(item: Item): Promise<void> {
     title: 'Delete code',
     message: `Delete "${item.code}"? This cannot be undone.`
   });
-  if (!confirmed) return;
+  if (!confirmed) {
+    return;
+  }
 
   removingId.value = item.id;
   try {
     await api.delete(item.id);
-    showSnackbar({ icon: 'circle-check', color: 'success', message: `Deleted "${item.code}".` });
+    showSnackbar({ icon: 'circle-check', color: 'success', title: 'Code deleted', message: `Deleted "${item.code}".` });
     await reload();
   } finally {
     removingId.value = null;

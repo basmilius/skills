@@ -63,8 +63,8 @@ turn, so the delegates run in parallel. Each call gets:
 
 Each `prompt` holds the request and the context the delegate needs: the goal,
 the branch or files, the PR when there is one, the checks you ran and what you
-already ruled out. A prompt is at most 2000 characters, so point at files and
-the diff (`git diff main...HEAD`) instead of pasting them.
+already ruled out. Point at files and the diff (`git diff main...HEAD`) instead
+of pasting them; the delegate can read them itself.
 
 For review or feedback, state in the prompt that the work is read-only: no
 edits, no commits, no comments on the PR. Read-only does not mean `supervised`

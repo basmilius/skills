@@ -107,13 +107,14 @@ PHP constructor (see `php.md`).
 
 **Tags carry type and name, not prose.** `@param int $limit` is complete. Add
 text only when it tells you something the signature cannot: a unit, a format, a
-domain term, what `null` means, an accepted range.
+domain term, what `null` means, an accepted range. PHP is the exception: there
+`@param` never carries text, and these facts go into the method description (see
+`php.md`).
 
-```php
-@param int $requestId                  // nothing to add
-@param string $date Date in `Y-m-d` format.
-@param int|null $branchId Narrows to this branch and everything below it.
-@param float $wtf The werktijdfactor, not the raw stored integer.
+```ts
+@param date Date in `Y-m-d` format.
+@param branchId Narrows to this branch and everything below it.
+@param wtf The werktijdfactor, not the raw stored integer.
 ```
 
 **Array and object shapes are worth the space.** `@return array{items: Row[],
