@@ -2,18 +2,35 @@
  * The building blocks of a report, on @adecore/ui and @adecore/charts. Rendered to HTML when the report is built and
  * hydrated in the browser, so nothing here may touch the DOM outside an effect.
  */
-import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from 'react';
 import i18next from 'i18next';
-import { Banner, PanelHeader, Pill, Segmented, Separator } from '@adecore/ui';
+import { Banner, CopyButton, PanelHeader, Pill, SegmentBar as AdecoreSegmentBar, Segmented, Separator } from '@adecore/ui';
 import { ProviderLogo as AdecoreProviderLogo } from '@adecore/agents-react/providers';
-import { formatPercent, setFormatSource } from '@adecore/ui/format';
+import { formatNumber, formatPercent, setFormatSource } from '@adecore/ui/format';
 import { Chart, CHARTS_NAMESPACE, CHARTS_RESOURCES } from '@adecore/charts';
-import { CircleAlert, Info, Monitor, Moon, Sparkles, Sun, TriangleAlert } from 'lucide-react';
+import {
+    Check as CheckIcon,
+    CircleAlert,
+    CircleDot,
+    FileCode,
+    GitCommitHorizontal,
+    GitMerge,
+    GitPullRequest,
+    GitPullRequestClosed,
+    GitPullRequestDraft,
+    Info,
+    Monitor,
+    Moon,
+    Sparkles,
+    Sun,
+    TriangleAlert,
+    X
+} from 'lucide-react';
 import { hasIcon, pascalCase, staticIcon } from './icons.jsx';
 import { PROVIDER_LOGOS } from './providers.js';
 
 export { Chart, createChart, Heatmap, SeriesLegend, Sparkline, Timeline, useChart } from '@adecore/charts';
-export { Banner, CopyButton, Kbd, KeyCap, Keys, KeyValueList, Meter, MiddleTruncate, Pill, SegmentBar, Segmented, Separator, Tabs, Tooltip, Wipe } from '@adecore/ui';
+export { Banner, CopyButton, Kbd, KeyCap, Keys, KeyValueList, Meter, MiddleTruncate, Pill, Segmented, Separator, Tabs, Tooltip, Wipe } from '@adecore/ui';
 export {
     formatBytes,
     formatDay,
@@ -55,6 +72,8 @@ export const formatSource = {
 /* At once, not only through `UIProvider`: a report formats its numbers while its elements are created, before anything renders. */
 setFormatSource(formatSource);
 
+const listOf = (words, and) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${and} ${words.at(-1)}`);
+
 const WORDS = {
     nl: {
         contents: 'Op deze pagina',
@@ -77,7 +96,22 @@ const WORDS = {
         withinNoise: 'Binnen ruis',
         value: 'Waarde',
         effort: 'Werk',
-        fix: 'Oplossing.'
+        fix: 'Oplossing.',
+        advice: 'Advies',
+        blocks: 'Wacht hierop.',
+        answerHint: 'Kies hierboven, of antwoord met nummer en letter, zoals',
+        yourAnswer: 'Jouw antwoord:',
+        copyAnswer: 'Kopieer antwoord',
+        order: 'Volgorde',
+        maybe: 'Twijfel',
+        ready: 'Kan nu',
+        waitsFor: (numbers) => `Na ${listOf(numbers, 'en')}`,
+        skippedPhases: (count) => `${count} bewust niet`,
+        enlarge: 'Vergroot',
+        open: 'Openen',
+        total: 'Totaal',
+        marks: { yes: 'Ja', partial: 'Deels', no: 'Nee', unknown: 'Onbekend' },
+        pulls: { open: 'Open', merged: 'Gemerged', closed: 'Gesloten', draft: 'Concept' }
     },
     en: {
         contents: 'On this page',
@@ -100,7 +134,22 @@ const WORDS = {
         withinNoise: 'Within noise',
         value: 'Value',
         effort: 'Effort',
-        fix: 'Fix.'
+        fix: 'Fix.',
+        advice: 'Advice',
+        blocks: 'Waits for this.',
+        answerHint: 'Pick above, or answer with a number and a letter, such as',
+        yourAnswer: 'Your answer:',
+        copyAnswer: 'Copy answer',
+        order: 'Order',
+        maybe: 'In doubt',
+        ready: 'Can start',
+        waitsFor: (numbers) => `After ${listOf(numbers, 'and')}`,
+        skippedPhases: (count) => `${count} left out on purpose`,
+        enlarge: 'Enlarge',
+        open: 'Open',
+        total: 'Total',
+        marks: { yes: 'Yes', partial: 'Partly', no: 'No', unknown: 'Unknown' },
+        pulls: { open: 'Open', merged: 'Merged', closed: 'Closed', draft: 'Draft' }
     }
 };
 
@@ -439,31 +488,35 @@ function Contents({ headings, label }) {
 
 /*
  * Puts every `<table>` the report writes in a frame that scrolls sideways, so a wide table never widens the page on
- * a phone. Charts are left alone: their children are parts, and some take a function.
+ * a phone. Charts are left alone: their children are parts, and some take a function. A single child stays single,
+ * since a component such as `Tooltip` takes exactly one element.
  */
 function withScrollingTables(node) {
-    return Children.map(node, (child) => {
-        if (!isValidElement(child)) {
-            return child;
-        }
+    if (Array.isArray(node)) {
+        return Children.map(node, withScrollingTables);
+    }
 
-        if (child.type === 'table') {
-            return <div className="report-table">{child}</div>;
-        }
+    if (!isValidElement(node)) {
+        return node;
+    }
 
-        if (child.type === Chart.Root || child.props.children === undefined || typeof child.props.children === 'function') {
-            return child;
-        }
+    if (node.type === 'table') {
+        return <div className="report-table">{node}</div>;
+    }
 
-        return cloneElement(child, { children: withScrollingTables(child.props.children) });
-    });
+    if (node.type === Chart.Root || node.props.children === undefined || typeof node.props.children === 'function') {
+        return node;
+    }
+
+    return cloneElement(node, { children: withScrollingTables(node.props.children) });
 }
 
 /**
  * The page: header with the brand and the model that wrote the report, title, meta line, theme switch and contents
  * on the right. `brand` is `{ name, color, icon }`; `icon` is a Lucide name, inline SVG markup or an image URL.
+ * `repos` holds the addresses `Ref` links to, by a short name.
  */
-export function Report({ title, kind, meta, model, provider, layout = 'narrow', lang = 'nl', brand = {}, children }) {
+export function Report({ title, kind, meta, model, provider, layout = 'narrow', lang = 'nl', brand = {}, repos, children }) {
     const name = brand.name ?? 'Report';
     const words = wordsOf(lang);
     const [preference, setPreference] = useTheme();
@@ -490,7 +543,7 @@ export function Report({ title, kind, meta, model, provider, layout = 'narrow', 
     ];
 
     return (
-        <ReportContext.Provider value={{ layout, lang }}>
+        <ReportContext.Provider value={{ layout, lang, repos }}>
             <style>{accentTokens(brand.color)}</style>
             <PanelHeader className="report-toolbar">
                 <BrandMark name={name} icon={brand.icon} />
@@ -920,7 +973,7 @@ export function Findings({ children }) {
 
 /**
  * A finding: `value` from 1 to 5, `effort` as XS, S, M, L or XL, `end` for more labels. `children` say what is wrong,
- * `fix` what solves it, `where` the places in the code, one or a list.
+ * `fix` what solves it, `where` the places in the code, one or a list, as text or as a `Ref`.
  */
 export function Finding({ title, value, effort, end, fix, where, children }) {
     const words = wordsOf(useContext(ReportContext).lang);
@@ -946,7 +999,7 @@ export function Finding({ title, value, effort, end, fix, where, children }) {
                 {places.length > 0 && (
                     <div className="report-where">
                         {places.map((place, index) => (
-                            <code key={index}>{place}</code>
+                            isValidElement(place) ? <span key={index}>{place}</span> : <code key={index}>{place}</code>
                         ))}
                     </div>
                 )}
@@ -1078,6 +1131,533 @@ export function Ranking({ items, format = String, max, label }) {
             </tbody>
         </table>
     );
+}
+
+const elementsOf = (children) => Children.toArray(children).filter(isValidElement);
+
+const letterOf = (index) => String.fromCharCode(97 + index);
+
+/** One choice in `Decisions`, which reads these props and draws them. */
+export function Decision() {
+    return null;
+}
+
+/**
+ * Choices for the reader, numbered so an answer can be as short as `1b, 2a`; picking options writes that answer. Each
+ * `Decision` takes `title`, `options` (`{ title, note }`), `advice` (the title of an option), `blocks` (what waits for
+ * it) and `answer` once it is made, which moves it under the open ones.
+ */
+export function Decisions({ children }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const name = useId();
+    const [picked, setPicked] = useState({});
+    const decisions = elementsOf(children).map((child) => child.props);
+    const open = decisions.filter((decision) => decision.answer === undefined);
+    const made = decisions.filter((decision) => decision.answer !== undefined);
+
+    for (const { title, options = [], advice } of open) {
+        if (advice !== undefined && !options.some((option) => option.title === advice)) {
+            throw new Error(`Decisions: the advice "${advice}" of "${title}" is not the title of one of its options.`);
+        }
+    }
+
+    const answers = open.flatMap(({ title, options = [] }, index) => {
+        const option = options[picked[index]];
+        const code = `${index + 1}${letterOf(picked[index])}`;
+
+        return option === undefined ? [] : [{ code, line: `${code}. ${title} ${option.title}` }];
+    });
+
+    const example = open.findIndex(({ options = [] }) => options.length > 0);
+
+    return (
+        <div className="report-decisions">
+            <ol>
+                {open.map(({ title, options = [], advice, blocks, children: context }, index) => (
+                    <li key={index} className="report-decision">
+                        <span className="report-decision-number">{index + 1}</span>
+                        <div>
+                            <strong>{title}</strong>
+                            <div className="report-row-body">
+                                {context}
+                                {blocks !== undefined && (
+                                    <div className="report-fix">
+                                        <b>{words.blocks}</b> {blocks}
+                                    </div>
+                                )}
+                            </div>
+                            {options.length > 0 && (
+                                <fieldset className="report-options" aria-label={typeof title === 'string' ? title : undefined}>
+                                    {options.map((option, optionIndex) => (
+                                        <label key={optionIndex} className="report-option">
+                                            <input
+                                                type="radio"
+                                                name={`${name}-${index}`}
+                                                checked={picked[index] === optionIndex}
+                                                onChange={() => setPicked((current) => ({ ...current, [index]: optionIndex }))}
+                                            />
+                                            <i>{letterOf(optionIndex)}</i>
+                                            <span>
+                                                {option.title}
+                                                {option.note !== undefined && <small>{option.note}</small>}
+                                            </span>
+                                            {option.title === advice && (
+                                                <span className="report-option-advice">
+                                                    <Status tone="accent">{words.advice}</Status>
+                                                </span>
+                                            )}
+                                        </label>
+                                    ))}
+                                </fieldset>
+                            )}
+                        </div>
+                    </li>
+                ))}
+                {made.map(({ title, answer, children: context }, index) => (
+                    <li key={`made-${index}`} className="report-decision">
+                        <CheckIcon className="report-decision-made" size={16} aria-hidden="true" />
+                        <div>
+                            <div className="report-row-head">
+                                <strong>{title}</strong>
+                                <span className="report-row-end">
+                                    <Status tone="ok">{answer}</Status>
+                                </span>
+                            </div>
+                            {context !== undefined && <div className="report-row-body">{context}</div>}
+                        </div>
+                    </li>
+                ))}
+            </ol>
+            {example !== -1 && (
+                <div className="report-decision-answer">
+                    <span>
+                        {answers.length === 0 ? words.answerHint : words.yourAnswer}{' '}
+                        <code>{answers.length === 0 ? `${example + 1}a` : answers.map((answer) => answer.code).join(', ')}</code>
+                    </span>
+                    <CopyButton text={answers.map((answer) => answer.line).join('\n')} showLabel label={words.copyAnswer} disabled={answers.length === 0} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** One step in `Phases`, which reads these props and draws them. */
+export function Phase() {
+    return null;
+}
+
+/* The phases with their number, what they still wait for, how they look (done, active, ready or waiting) and the wave they can start in. */
+function orderOf(phases) {
+    const ordered = [];
+
+    for (const phase of phases) {
+        if (phase.state !== undefined && phase.state !== 'done' && phase.state !== 'active') {
+            throw new Error(`Phases: "${phase.title}" has the unknown state "${phase.state}"; use done or active, or leave it out.`);
+        }
+
+        const after = [phase.after ?? []].flat().map((id) => {
+            const found = ordered.find((other) => other.id === id);
+
+            if (found === undefined) {
+                throw new Error(`Phases: "${phase.title}" comes after "${id}", which is not the id of a phase above it.`);
+            }
+
+            return found;
+        });
+
+        const waiting = after.filter((other) => other.state !== 'done');
+        const number = ordered.length + 1;
+
+        ordered.push({
+            ...phase,
+            number,
+            waiting,
+            anchor: `phase-${phase.id ?? (typeof phase.title === 'string' ? slug(phase.title) : number)}`,
+            look: phase.state ?? (waiting.length === 0 ? 'ready' : 'waiting'),
+            wave: after.length === 0 ? 0 : Math.max(...after.map((other) => other.wave)) + 1
+        });
+    }
+
+    return ordered;
+}
+
+/**
+ * The order to build in: which phase waits for which, how much work each is and what can start now. Each `Phase` takes
+ * `title`, `id`, `effort`, `after` (one id or a list), `state` (done or active), `verdict` (maybe, or skip to leave it
+ * out of the order) and `done`, the condition that finishes it.
+ */
+export function Phases({ children }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const all = elementsOf(children).map((child) => child.props);
+    const phases = orderOf(all.filter((phase) => phase.verdict !== 'skip'));
+    const skipped = all.filter((phase) => phase.verdict === 'skip');
+    const waves = Array.from({ length: Math.max(0, ...phases.map((phase) => phase.wave + 1)) }, (_, wave) => phases.filter((phase) => phase.wave === wave));
+
+    return (
+        <div>
+            {waves.length > 1 && (
+                <ol className="report-waves" aria-label={words.order}>
+                    {waves.map((wave, index) => (
+                        <li key={index}>
+                            {wave.map((phase) => (
+                                <a key={phase.number} className="report-wave" data-state={phase.look} href={`#${phase.anchor}`}>
+                                    {phase.look === 'done' ? <CheckIcon size={12} aria-label={words.states.done} /> : <b>{phase.number}</b>}
+                                    <span>{phase.title}</span>
+                                </a>
+                            ))}
+                        </li>
+                    ))}
+                </ol>
+            )}
+            <ul className="report-rows">
+                {phases.map((phase) => (
+                    <li key={phase.number} id={phase.anchor} className="report-row-item report-phase" data-state={phase.look}>
+                        <b>{phase.number}</b>
+                        <div>
+                            <div className="report-row-head">
+                                <strong>{phase.title}</strong>
+                                <span className="report-row-end">
+                                    {phase.verdict === 'maybe' && <Status tone="warn">{words.maybe}</Status>}
+                                    {phase.look === 'done' && <Status tone="ok">{words.states.done}</Status>}
+                                    {phase.look === 'active' && <Status tone="accent">{words.states.active}</Status>}
+                                    {phase.look === 'ready' && phase.verdict !== 'maybe' && <Status tone="accent">{words.ready}</Status>}
+                                    {phase.look === 'waiting' && <Status>{words.waitsFor(phase.waiting.map((other) => other.number))}</Status>}
+                                    {phase.effort !== undefined && <Status>{`${words.effort} ${phase.effort}`}</Status>}
+                                </span>
+                            </div>
+                            <div className="report-row-body">
+                                {phase.children}
+                                {phase.done !== undefined && phase.look !== 'done' && (
+                                    <div className="report-phase-done">
+                                        <span className="report-done">{words.doneWhen}</span> {phase.done}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+            {skipped.length > 0 && (
+                <Details title={words.skippedPhases(skipped.length)}>
+                    <ul>
+                        {skipped.map((phase, index) => (
+                            <li key={index}>
+                                <strong>{phase.title}.</strong> <span className="report-muted">{phase.children}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Details>
+            )}
+        </div>
+    );
+}
+
+/** The key the build stores an image under, by the path the report names it with. */
+export const imageKey = (path) => hashOf(path);
+
+/*
+ * An image of the report. The build notes its path, puts the file at the end of the HTML and gives its size here, so
+ * the text at the top stays readable; a script sets the `src` before the report hydrates.
+ */
+function ReportImage({ path, alt, className }) {
+    if (/^(https?:|data:)/.test(path)) {
+        return <img className={className} src={path} alt={alt} />;
+    }
+
+    const key = imageKey(path);
+    const image = globalThis.__HTML_REPORT_IMAGES__?.[key];
+
+    globalThis.__HTML_REPORT_IMAGE_PATHS__?.add(path);
+
+    return <img className={className} data-image={key} src={image?.src} width={image?.width} height={image?.height} alt={alt} />;
+}
+
+/**
+ * A screen with a caption: an image that opens large on a click, or a mockup as `children`. With `dark` the theme of
+ * the report picks between `src` and `dark`. `frame` is phone or window, `title` the name in the bar of a window,
+ * `theme` pins a mockup to light or dark, `width` limits it in pixels and `href` links to the original.
+ */
+export function Shot({ src, dark, alt, caption, href, frame, title, theme, width, children }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const large = useRef(null);
+    const [open, setOpen] = useState(false);
+    const name = alt ?? (typeof caption === 'string' ? caption : (title ?? ''));
+    const bar = frame === 'window' && title !== undefined && <span className="report-shot-bar">{title}</span>;
+
+    useEffect(() => {
+        if (open) {
+            large.current.showModal();
+        }
+    }, [open]);
+
+    const images = src !== undefined && (
+        <>
+            <ReportImage path={src} alt={name} className={dark === undefined ? undefined : 'report-shot-light'} />
+            {dark !== undefined && <ReportImage path={dark} alt={name} className="report-shot-dark" />}
+        </>
+    );
+
+    return (
+        <figure className="report-shot" style={width === undefined ? undefined : { maxWidth: width }}>
+            {images === false ? (
+                <div className="report-shot-view" data-frame={frame} data-theme={theme}>
+                    {bar}
+                    {children}
+                </div>
+            ) : (
+                <button type="button" className="report-shot-view" data-frame={frame} aria-label={`${words.enlarge}: ${name}`} onClick={() => setOpen(true)}>
+                    {bar}
+                    {images}
+                </button>
+            )}
+            {open && (
+                <dialog ref={large} className="report-shot-large" aria-label={name} onClick={() => large.current.close()} onClose={() => setOpen(false)}>
+                    {images}
+                </dialog>
+            )}
+            {(caption !== undefined || href !== undefined) && (
+                <figcaption>
+                    {caption}
+                    {href !== undefined && (
+                        <>
+                            {' '}
+                            <a href={href}>{words.open}</a>
+                        </>
+                    )}
+                </figcaption>
+            )}
+        </figure>
+    );
+}
+
+/** Shots beside each other; a row of phones becomes a strip to swipe on a narrow screen. */
+export function Shots({ children }) {
+    const phones = elementsOf(children).every((shot) => shot.props.frame === 'phone');
+
+    return (
+        <div className="report-shots" data-phones={phones ? '' : undefined}>
+            {children}
+        </div>
+    );
+}
+
+const COLUMN_TYPES = ['text', 'number', 'status', 'mark'];
+
+/* A mark that is not filled in is unknown, never a no. */
+const markOf = (value) => (value === true ? 'yes' : value === false ? 'no' : value === 'partial' ? 'partial' : 'unknown');
+
+/* What a cell of a mark column holds: the mark alone, or `{ mark, note }`. */
+const markCellOf = (value) => (typeof value === 'object' && value !== null ? value : { mark: value });
+
+function Mark({ kind }) {
+    if (kind === 'yes') {
+        return <CheckIcon className="report-mark-yes" size={15} strokeWidth={2.5} aria-hidden="true" />;
+    }
+
+    if (kind === 'no') {
+        return <X className="report-mark-no" size={14} aria-hidden="true" />;
+    }
+
+    return (
+        <span className={`report-mark-${kind}`} aria-hidden="true">
+            {kind === 'unknown' ? '?' : undefined}
+        </span>
+    );
+}
+
+function TableCell({ column, value }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+
+    if (column.type === 'mark') {
+        const { mark, note } = markCellOf(value);
+        const kind = markOf(mark);
+
+        return (
+            <>
+                <span className="report-mark-cell">
+                    <Mark kind={kind} />
+                    <span className="report-sr">{words.marks[kind]}</span>
+                </span>
+                {note !== undefined && <small>{note}</small>}
+            </>
+        );
+    }
+
+    if (value === undefined || value === null) {
+        return null;
+    }
+
+    if (column.type === 'number' && typeof value === 'number') {
+        return (column.format ?? formatNumber)(value);
+    }
+
+    if (column.type === 'status') {
+        return <Status tone={column.tones?.[value]}>{value}</Status>;
+    }
+
+    return value;
+}
+
+/**
+ * A table from data. Each of `columns` is `{ key, label, type, format, tones, own, total }`, with `type` text, number,
+ * status or mark; each of `rows` holds a value per key and may have a `note` under its first cell. `groupBy` names the
+ * key that splits the rows under headings. On a phone a row folds into a block, except with marks: those keep their
+ * columns and scroll beside the first one.
+ */
+export function Table({ columns, rows, groupBy, label }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const unknown = columns.find((column) => column.type !== undefined && !COLUMN_TYPES.includes(column.type));
+
+    if (unknown !== undefined) {
+        throw new Error(`Table: the column "${unknown.key}" has the unknown type "${unknown.type}"; use ${COLUMN_TYPES.join(', ')}.`);
+    }
+
+    const marks = columns.filter((column) => column.type === 'mark');
+    const kinds = new Set(rows.flatMap((row) => marks.map((column) => markOf(markCellOf(row[column.key]).mark))));
+    const groups = groupBy === undefined ? [undefined] : [...new Set(rows.map((row) => row[groupBy]))];
+    const hasNotes = !columns.some((column) => column.key === 'note');
+
+    const attributesOf = (column) => ({
+        'data-numeric': column.type === 'number' ? '' : undefined,
+        'data-mark': column.type === 'mark' ? '' : undefined,
+        'data-own': column.own === true ? '' : undefined
+    });
+
+    return (
+        <>
+            <div className="report-grid" data-fold={marks.length === 0 ? '' : undefined}>
+                <table aria-label={label}>
+                    <thead>
+                        <tr>
+                            {columns.map((column) => (
+                                <th key={column.key} {...attributesOf(column)}>
+                                    {column.label}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    {groups.map((group, groupIndex) => (
+                        <tbody key={groupIndex}>
+                            {group !== undefined && (
+                                <tr data-group="">
+                                    <td colSpan={columns.length}>{group}</td>
+                                </tr>
+                            )}
+                            {rows
+                                .filter((row) => groupBy === undefined || row[groupBy] === group)
+                                .map((row, rowIndex) => (
+                                    <tr key={rowIndex}>
+                                        {columns.map((column, index) => (
+                                            <td key={column.key} data-label={typeof column.label === 'string' ? column.label : undefined} {...attributesOf(column)}>
+                                                <TableCell column={column} value={row[column.key]} />
+                                                {index === 0 && hasNotes && row.note !== undefined && <small>{row.note}</small>}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                        </tbody>
+                    ))}
+                    {columns.some((column) => column.total) && (
+                        <tfoot>
+                            <tr>
+                                {columns.map((column, index) => (
+                                    <td key={column.key} data-label={typeof column.label === 'string' ? column.label : undefined} {...attributesOf(column)}>
+                                        {index === 0 && words.total}
+                                        {column.total && (column.format ?? formatNumber)(rows.reduce((sum, row) => sum + (typeof row[column.key] === 'number' ? row[column.key] : 0), 0))}
+                                    </td>
+                                ))}
+                            </tr>
+                        </tfoot>
+                    )}
+                </table>
+            </div>
+            {marks.length > 0 && (
+                <div className="report-grid-key" aria-hidden="true">
+                    {['yes', 'partial', 'no', 'unknown']
+                        .filter((kind) => kinds.has(kind))
+                        .map((kind) => (
+                            <span key={kind} className="report-mark-cell">
+                                <Mark kind={kind} /> {words.marks[kind]}
+                            </span>
+                        ))}
+                </div>
+            )}
+        </>
+    );
+}
+
+const PULL_ICONS = { open: GitPullRequest, merged: GitMerge, closed: GitPullRequestClosed, draft: GitPullRequestDraft };
+
+/* `src/a.ts:48` and `src/a.ts:48-60` onto the line anchors of GitHub. */
+const fileUrl = (file) => file.replace(/:(\d+)(?:-(\d+))?$/, (_, from, to) => `#L${from}${to === undefined ? '' : `-L${to}`}`);
+
+/**
+ * A link to a pull request, commit, issue or line of code, written the same everywhere. The address comes from `repos`
+ * on `Report`: the one named `repo`, or else the first. `href` replaces it, for a tracker outside the repository.
+ */
+export function Ref({ pr, commit, issue, file, repo, state, href }) {
+    const { lang, repos = {} } = useContext(ReportContext);
+    const words = wordsOf(lang);
+    const base = repos[repo ?? Object.keys(repos)[0]]?.replace(/\/$/, '');
+    const name = pr ?? commit ?? issue ?? file;
+
+    if (name === undefined) {
+        throw new Error('Ref: give a pr, commit, issue or file.');
+    }
+
+    if (state !== undefined && PULL_ICONS[state] === undefined) {
+        throw new Error(`Ref: "${name}" has the unknown state "${state}"; use ${Object.keys(PULL_ICONS).join(', ')}.`);
+    }
+
+    const isKey = pr === undefined && commit === undefined && issue !== undefined && !/^\d+$/.test(issue);
+
+    if (href === undefined && (base === undefined || isKey)) {
+        throw new Error(isKey ? `Ref: the issue "${issue}" is not a number, so give its address as href.` : `Ref: "${name}" has no address; add ${repo === undefined ? 'repos' : `"${repo}" to repos`} on the Report, or give an href.`);
+    }
+
+    const prefix = repo === undefined ? '' : `${repo} `;
+
+    if (pr !== undefined) {
+        const Icon = PULL_ICONS[state ?? 'open'];
+
+        return (
+            <a className="report-ref" data-state={state} href={href ?? `${base}/pull/${pr}`} title={words.pulls[state]}>
+                <Icon size={13} aria-hidden="true" />
+                {`${prefix}#${pr}`}
+                {state !== undefined && <span className="report-sr"> {words.pulls[state]}</span>}
+            </a>
+        );
+    }
+
+    if (commit !== undefined) {
+        return (
+            <a className="report-ref" href={href ?? `${base}/commit/${commit}`}>
+                <GitCommitHorizontal size={13} aria-hidden="true" />
+                <code>{`${prefix}${commit.slice(0, 7)}`}</code>
+            </a>
+        );
+    }
+
+    if (issue !== undefined) {
+        return (
+            <a className="report-ref" href={href ?? `${base}/issues/${issue}`}>
+                <CircleDot size={13} aria-hidden="true" />
+                {isKey ? issue : `${prefix}#${issue}`}
+            </a>
+        );
+    }
+
+    return (
+        <a className="report-ref report-ref-file" href={href ?? `${base}/blob/HEAD/${fileUrl(file)}`}>
+            <FileCode size={13} aria-hidden="true" />
+            <code>{`${prefix}${file}`}</code>
+        </a>
+    );
+}
+
+/** The segment bar of adecore, with labels that stay readable on any color; see `.report-segments`. */
+export function SegmentBar({ className, ...props }) {
+    return <AdecoreSegmentBar {...props} className={`report-segments ${className ?? ''}`} />;
 }
 
 /* Values table */

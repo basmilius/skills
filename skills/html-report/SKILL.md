@@ -68,6 +68,7 @@ to start from, each as source and built file:
 | [code-review.tsx](examples/code-review.tsx) | Code excerpts and a diff, verified and assumed findings, an open question as a card |
 | [status.tsx](examples/status.tsx) | `Progress` per milestone with the state of every item, pace against plan, risks, a decision as a card |
 | [improvements.tsx](examples/improvements.tsx) | Before and after with `Compare`, on a shared scale and per unit, how it was measured |
+| [plan.tsx](examples/plan.tsx) | `Decisions` for the reader, `Phases` with dependencies, screens in both themes with `Shot`, `Ref` links, two kinds of `Table` |
 | [audit.tsx](examples/audit.tsx) | In English: `Findings` sorted by value and effort, evidence behind a click, order of work |
 | [incident.tsx](examples/incident.tsx) | A timeline, a chart with the incident marked, a table of actions |
 | [disk-usage.tsx](examples/disk-usage.tsx) | In English: a `Ranking` of long paths, sizes with `formatBytes`, cleanup steps with a condition for done, a numbered diff |
@@ -110,8 +111,8 @@ of the page when they fit beside the column (from 1280px for `narrow`, 1560px fo
 narrow screen a wide margin folds under its section.
 
 Sections run on the page without cards. Use a `Card` only for something that has to
-stand apart from the flow: a decision the reader has to make, an open question. One
-or two per report at most.
+stand apart from the flow, such as an open question. One or two per report at most.
+Choices the reader has to make go together in one `Decisions`.
 
 ## Compose the report
 
@@ -121,6 +122,8 @@ or two per report at most.
   measurement) in the section of the claim it supports.
 - In a review, separate verified findings from assumptions and open questions, and
   tie each action to a condition for done (`Step done="..."`).
+- Ask for choices with `Decisions`: options, your advice and what waits for the answer.
+  Give the order to build in with `Phases`, including what is not worth building.
 - With measurements, keep units, conditions and sources. Show an improvement as before
   and after with `Compare`, never as a percentage alone.
 - Keep a report short to read and complete. Put everything you found in it, the main

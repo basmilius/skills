@@ -28,6 +28,7 @@ import githubLight from 'shiki/themes/github-light-default.mjs';
 import { registerIcons, staticIcon } from './icons.jsx';
 import * as report from './report.jsx';
 
+export { imageKey } from './report.jsx';
 export { registerIcons, staticIcon };
 
 const shiki = createHighlighterCoreSync({

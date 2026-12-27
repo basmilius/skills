@@ -40,11 +40,16 @@ the block lists the model, the provider and when the report was built.
 | `Rows` + `Row` | `title`, `end` | Findings, risks, items. `end` sits on the right: a `Status`, a number, or several in a fragment (`end={<><Status tone="error">High</Status><Status tone="ok">Verified</Status></>}`). Details go in `children`, also `Code` and `Diff`. |
 | `Ranking` | `items`, `format`, `max`, `label` | A ranked list as horizontal bars, for categories with long names: each item `{ label, value, tone, color, note }`, the label on the left (with `note` under it), the bar, the value written by `format`. Bars scale to `max` or to the largest value. |
 | `Status` | `tone` (`ok`, `warn`, `error`, `muted`, `accent`; `muted` by default) | A small label: severity, verification state, a short number. |
-| `Card` | `title` | A surface of its own for the one thing that has to stand apart: a decision, an open question. |
+| `Card` | `title` | A surface of its own for the one thing that has to stand apart, such as an open question without options. |
+| `Decisions` + `Decision` | `title`, `options`, `advice`, `blocks`, `answer` | Every choice the reader has to make, one or many. See [Decisions](#decisions). |
+| `Phases` + `Phase` | `title`, `id`, `effort`, `after`, `state`, `verdict`, `done` | The order to build in, with what waits for what. See [Phases](#phases). |
+| `Table` | `columns`, `rows`, `groupBy`, `label` | A table from data, also to compare products with yes, partly and no. See [Tables](#tables). |
+| `Shot`, `Shots` | `src`, `dark`, `alt`, `caption`, `frame`, `title`, `theme`, `width`, `href` | A screenshot or mockup with a caption; `Shots` puts several side by side. See [Screens](#screens). |
+| `Ref` | `pr`, `commit`, `issue`, `file`, `repo`, `state`, `href` | A link to a pull request, commit, issue or line of code. See [References](#references). |
 | `Callout` | `tone` (`neutral` by default, `attention`, `error`) | A one-line message with an icon. `neutral` for context the reader needs, `attention` for a caveat (a measurement with a limit, data that is missing), `error` for something that blocks or failed. |
 | `Steps` + `Step` | `title`, `done` | Numbered actions. `done` says when an action counts as finished; it follows a "Done when" label, so write only the condition. |
 | `Checks` + `Check` | `status` (`done`, `failed`, `skipped`) | What was tested or verified. The status shows as a mark and is spelled out for screen readers. |
-| `Findings` + `Finding` | `title`, `value` (1 to 5), `effort` (`XS` to `XL`), `end`, `fix`, `where` | Findings worth weighing against each other: an audit, a gap list, a backlog. `Findings` sorts them itself, highest value first and then least effort. `children` say what is wrong and what it costs, `fix` what solves it, `where` the places in the code (one string or a list). `end` takes more `Status` labels, such as a verdict. Say in an `Intro` what the values and efforts stand for. |
+| `Findings` + `Finding` | `title`, `value` (1 to 5), `effort` (`XS` to `XL`), `end`, `fix`, `where` | Findings worth weighing against each other: an audit, a gap list, a backlog. `Findings` sorts them itself, highest value first and then least effort. `children` say what is wrong and what it costs, `fix` what solves it, `where` the places in the code (one or a list, as text or as a `Ref`). `end` takes more `Status` labels, such as a verdict. Say in an `Intro` what the values and efforts stand for. |
 | `Progress` | `parts`, `labels` | Work under way: one bar per part with one block per item, a legend with totals, and the items of each part behind a click. See [Progress](#progress). |
 | `Compare` | `items`, `format`, `better` (`lower`, `higher`), `shared`, `beforeLabel`, `afterLabel`, `label` | Before and after as two bars per measurement, with both values. See [Before and after](#before-and-after). |
 | `Details` | `title`, `open` | A block that opens on a click: evidence, smaller findings, conditions. The title says what is inside, with a count where there is one. Prints opened. |
@@ -69,6 +74,112 @@ keeps a block plain without the warning.
 The report styles plain HTML too: `<p>`, `<ul>`, `<ol>`, `<table>` (add `data-numeric` to
 `<th>` and `<td>` for right-aligned numbers), `<code>`, `<a>`, `<h3>`. Utility classes:
 `report-muted`, `report-good`, `report-bad`.
+
+## Decisions
+
+```jsx
+<Decisions>
+    <Decision
+        title="How long do we hold a book?"
+        options={[
+            { title: 'Three days', note: 'More books in circulation.' },
+            { title: 'Seven days', note: 'Fits readers who come once a week.' }
+        ]}
+        advice="Seven days"
+        blocks="The text of the message to the reader."
+    >
+        A book now stays on the shelf until someone clears it.
+    </Decision>
+    <Decision title="Can you reserve without a card?" answer="No">You need the card to take the book home.</Decision>
+</Decisions>
+```
+
+- The reader answers with a number and a letter, such as `1b, 2a`, or picks options and
+  copies the answer. Read such an answer against the open decisions in their order.
+- `advice` is the exact title of an option. Give one wherever you have a preference.
+- `blocks` names what cannot go on before the choice is made.
+- Once a choice is made, set `answer` and drop the options: it moves under the open ones.
+  Remove it when the report no longer needs the reason.
+
+## Phases
+
+```jsx
+<Phases>
+    <Phase id="queue" title="Queue per book" effort="M" state="active" done="two readers at once each get their own place.">
+        Everything after this builds on it.
+    </Phase>
+    <Phase title="Loans between branches" effort="L" after="queue" verdict="maybe">Only if readers ask for it.</Phase>
+    <Phase title="Home delivery" verdict="skip">Needs a courier and brings in little.</Phase>
+</Phases>
+```
+
+- `after` takes the `id` of the phases that come first, one or a list; they stand above it.
+  What can start now follows from `after` and `state`, so an update only sets `state` to
+  `active` or `done`.
+- `verdict`: `maybe` for what may not be worth it, `skip` for what you advise against, with
+  the reason as `children`. Skipped phases fold away under the list.
+- `Steps` is for a short list of actions without dependencies, `Progress` for how far
+  work under way is.
+
+## Tables
+
+```jsx
+<Table
+    label="Work per part"
+    groupBy="part"
+    columns={[
+        { key: 'name', label: 'Part' },
+        { key: 'state', label: 'State', type: 'status', tones: { Done: 'ok', Busy: 'accent' } },
+        { key: 'hours', label: 'Hours', type: 'number', total: true }
+    ]}
+    rows={[{ part: 'App', name: 'My books', note: 'Also offline', state: 'Done', hours: 18 }]}
+/>
+```
+
+- Column types: `text` (default; takes any element, such as a `Ref`), `number` (with
+  `format`), `status` (`tones` gives a tone per value) and `mark`.
+- A `mark` is `true`, `'partial'` or `false`, or `{ mark, note }`. Leave out what you do not
+  know: it shows as unknown, not as a no. `own` tints the column of the own product.
+- `note` on a row stands under its first cell.
+- On a phone each row folds into a block. With marks the columns stay and scroll beside
+  the first. A plain `<table>` still works for a table that fits none of this.
+
+## Screens
+
+```jsx
+<Shots>
+    <Shot frame="phone" src="shots/books-light.png" dark="shots/books-dark.png" alt="My books" caption="Each book says when it is ready." />
+    <Shot frame="phone" src="shots/branch.png" alt="Pick a branch" />
+</Shots>
+<Shot frame="window" title="Desk" theme="dark">
+    <DeskMockup />
+</Shot>
+```
+
+- Paths are relative to the report, or absolute. The build puts the image in the file, at
+  most 1600px wide and as WebP where that is smaller. It adds to the size of the report,
+  so crop a screenshot to what the caption is about.
+- Write the path as a literal in the report. A path put together in code is found only
+  when the first view shows it, so not behind a tab.
+- With `dark` the image follows the theme of the report. `alt` says which screen it is.
+- An image opens large on a click. `width` limits it on the page, in pixels.
+- With `children` instead of `src` it frames a mockup drawn in the report; `theme` pins that
+  to light or dark.
+
+## References
+
+```jsx
+<Report repos={{ app: 'https://github.com/acme/app', desk: 'https://github.com/acme/desk' }} ...>
+    Ready in <Ref pr={209} state="open" />, after <Ref repo="desk" commit="a9750886a41c" />.
+    See <Ref file="src/queue/position.ts:48" /> and <Ref issue="LZ-118" href="https://acme.atlassian.net/browse/LZ-118" />.
+</Report>
+```
+
+- `repos` on `Report` holds the addresses once. Without `repo` a `Ref` goes to the first.
+- The links follow the paths of GitHub. For another host or tracker give `href`; an issue
+  key such as `LZ-118` always needs it.
+- `state` (`open`, `merged`, `closed`, `draft`) is only for a pull request. It goes stale, so
+  set it where it matters and check it on every update.
 
 ## Progress
 
@@ -163,7 +274,7 @@ after slider for two images), `MiddleTruncate`. Docs: https://adecore.dev/ui/.
 
 - `Meter`: `value` (null for not measured), `min` (0), `max` (100), `marks` (lines for a target or a limit), `label` (required, for screen readers), `valueText`, `className` (its width, such as `w-full`).
 - `Pill`: `tone` (`muted`, `raised`, `idle`, `needsYou`, `error`, `accent`), `size` (`md`, `sm`), `icon`, `mono`. `Status` is a `Pill` with the report's tones.
-- `SegmentBar`: one bar split into parts, for shares of a whole: `parts` (`{ value, label, color }` each), `range`, `size` (`sm`, `md`), `label`.
+- `SegmentBar`: one bar split into parts, for shares of a whole: `parts` (`{ value, label, color }` each), `range`, `size` (`sm`, `md`), `label`. `md` writes the labels in the bar, `sm` is a thin bar without them.
 
 Icons: import Lucide icons by name from `lucide-react` (`import { Rocket } from
 'lucide-react'`); the build puts only those in the file and stops at an unknown name.

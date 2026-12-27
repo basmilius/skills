@@ -28,6 +28,7 @@ interface Server {
     registerIcons(entries: Record<string, string>): void;
     codeTokens(): Record<string, unknown>;
     staticIcon(name: string): unknown;
+    imageKey(path: string): string;
     setLanguage(lang: string): void;
 }
 
@@ -141,7 +142,74 @@ const built = new Date().toLocaleString(lang, { dateStyle: 'medium', timeStyle: 
 
 (globalThis as { __HTML_REPORT_BUILT__?: string }).__HTML_REPORT_BUILT__ = built;
 
-const markup = server.render(element);
+interface ReportImage {
+    readonly src: string;
+    readonly width: number;
+    readonly height: number;
+}
+
+const MAX_IMAGE_WIDTH = 1600;
+
+/* An image as a `data:` URL with its size: scaled down and stored as WebP where that is smaller. An SVG or GIF goes in as it is. */
+async function imageFrom(path: string): Promise<Partial<ReportImage>> {
+    const file = Bun.file(path);
+    const bytes = await file.bytes();
+    const original = `data:${file.type};base64,${Buffer.from(bytes).toString('base64')}`;
+
+    if (/\.(svg|gif)$/i.test(path) || Bun.Image === undefined) {
+        return { src: original };
+    }
+
+    const { width, height } = await new Bun.Image(bytes).metadata();
+    const scale = Math.min(1, MAX_IMAGE_WIDTH / width);
+    const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
+    const scaled = await new Bun.Image(bytes).resize(size.width, size.height).webp({ quality: 85 }).bytes();
+
+    if (scale === 1 && bytes.length <= scaled.length) {
+        return { src: original, ...size };
+    }
+
+    return { src: `data:image/webp;base64,${Buffer.from(scaled).toString('base64')}`, ...size };
+}
+
+/* The first render notes the images it draws. One behind a tab is not drawn yet, so an image path in the source counts too. */
+const requested = new Set<string>();
+const shared = globalThis as { __HTML_REPORT_IMAGE_PATHS__?: Set<string>; __HTML_REPORT_IMAGES__?: Record<string, Partial<ReportImage>> };
+
+shared.__HTML_REPORT_IMAGE_PATHS__ = requested;
+let markup = server.render(element);
+
+const imageFile = (path: string): string | undefined => [resolve(dirname(input), path), resolve(path)].find((candidate) => existsSync(candidate));
+const written = [...source.matchAll(/(["'`])([^"'`\n]+\.(?:png|jpe?g|webp|avif|gif|svg))\1/gi)].map((match) => match[2]!);
+
+for (const path of written) {
+    if (path !== brandIcon && imageFile(path) !== undefined) {
+        requested.add(path);
+    }
+}
+
+const images: Record<string, Partial<ReportImage>> = {};
+
+for (const path of requested) {
+    const file = imageFile(path);
+
+    if (file === undefined) {
+        console.error(`The image "${path}" is no file; give a path relative to the report or an absolute one.`);
+        process.exit(1);
+    }
+
+    try {
+        images[server.imageKey(path)] = await imageFrom(file);
+    } catch (error) {
+        console.error(`The image "${path}" cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+        process.exit(1);
+    }
+}
+
+if (requested.size > 0) {
+    shared.__HTML_REPORT_IMAGES__ = Object.fromEntries(Object.entries(images).map(([key, { width, height }]) => [key, { width, height }]));
+    markup = server.render(element);
+}
 
 /* In the browser the same imports resolve to the modules of the inlined runtime. */
 const runtimeModules: BunPlugin = {
@@ -200,6 +268,14 @@ const unpack = `(async()=>{const d=Uint8Array.from(atob(document.getElementById(
 /* Sets the theme before the first paint, so a dark system never flashes the light page. */
 const theme = `try{var p=localStorage.getItem('html-report-theme:'+location.pathname)}catch(e){}document.documentElement.dataset.theme=p==='light'||p==='dark'?p:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'`;
 
+/* The images follow the text instead of standing in it, so whoever reads the file is not in the middle of their data. */
+const imageScripts =
+    requested.size === 0
+        ? ''
+        : `<script type="application/json" id="html-report-images">${JSON.stringify(images)}</script>
+<script>globalThis.__HTML_REPORT_IMAGES__=JSON.parse(document.getElementById('html-report-images').textContent);for(const e of document.querySelectorAll('img[data-image]'))e.src=globalThis.__HTML_REPORT_IMAGES__[e.dataset.image].src</script>
+`;
+
 const html = `<!doctype html>
 <html lang="${escapeHtml(lang)}" data-theme="light">
 <head>
@@ -216,7 +292,7 @@ ${typeof props.model === 'string' ? `<meta name="author" content="${escapeHtml(p
 <body>
 <div id="report">${markup}</div>
 <!-- html-report runtime: the gzipped scripts below hydrate the report above -->
-<script type="application/gzip" id="html-report-runtime">${payload}</script>
+${imageScripts}<script type="application/gzip" id="html-report-runtime">${payload}</script>
 <script>${unpack}</script>
 </body>
 </html>
