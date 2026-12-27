@@ -4,9 +4,9 @@
  */
 import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react';
 import i18next from 'i18next';
-import { Banner, Meter, PanelHeader, Pill, Segmented, Separator } from '@adecore/ui';
+import { Banner, PanelHeader, Pill, Segmented, Separator } from '@adecore/ui';
 import { ProviderLogo as AdecoreProviderLogo } from '@adecore/agents-react/providers';
-import { setFormatSource } from '@adecore/ui/format';
+import { formatPercent, setFormatSource } from '@adecore/ui/format';
 import { Chart, CHARTS_NAMESPACE, CHARTS_RESOURCES } from '@adecore/charts';
 import { CircleAlert, Info, Monitor, Moon, Sparkles, Sun, TriangleAlert } from 'lucide-react';
 import { hasIcon, pascalCase, staticIcon } from './icons.jsx';
@@ -68,7 +68,16 @@ const WORDS = {
         provider: 'Provider',
         built: 'Gebouwd',
         doneWhen: 'Klaar als',
-        checks: { done: 'Gedaan', failed: 'Mislukt', skipped: 'Overgeslagen' }
+        checks: { done: 'Gedaan', failed: 'Mislukt', skipped: 'Overgeslagen' },
+        states: { done: 'Klaar', review: 'Na te kijken', active: 'Bezig', blocked: 'Geblokkeerd', planned: 'Gepland', skipped: 'Niet nu' },
+        progress: (done, total) => `${done} van ${total} klaar`,
+        before: 'Voor',
+        after: 'Na',
+        unchanged: 'Gelijk',
+        withinNoise: 'Binnen ruis',
+        value: 'Waarde',
+        effort: 'Werk',
+        fix: 'Oplossing.'
     },
     en: {
         contents: 'On this page',
@@ -82,7 +91,16 @@ const WORDS = {
         provider: 'Provider',
         built: 'Built',
         doneWhen: 'Done when',
-        checks: { done: 'Done', failed: 'Failed', skipped: 'Skipped' }
+        checks: { done: 'Done', failed: 'Failed', skipped: 'Skipped' },
+        states: { done: 'Done', review: 'In review', active: 'In progress', blocked: 'Blocked', planned: 'Planned', skipped: 'Not now' },
+        progress: (done, total) => `${done} of ${total} done`,
+        before: 'Before',
+        after: 'After',
+        unchanged: 'Unchanged',
+        withinNoise: 'Within noise',
+        value: 'Value',
+        effort: 'Effort',
+        fix: 'Fix.'
     }
 };
 
@@ -751,19 +769,199 @@ export function Check({ status = 'done', children }) {
     );
 }
 
-export function Milestones({ children }) {
-    return <ul className="report-milestones">{children}</ul>;
+/* In the order a bar fills; `skipped` stays out of the bar and the count. */
+const PROGRESS_STATES = ['done', 'review', 'active', 'blocked', 'planned'];
+
+function progressOf(items) {
+    for (const item of items) {
+        if (item.state !== 'skipped' && !PROGRESS_STATES.includes(item.state)) {
+            throw new Error(`Progress: "${item.label}" has the unknown state "${item.state}"; use ${PROGRESS_STATES.join(', ')} or skipped.`);
+        }
+    }
+
+    return PROGRESS_STATES.map((state) => ({ state, items: items.filter((item) => item.state === state) })).filter((group) => group.items.length > 0);
 }
 
-/** A milestone with `progress` from 0 to 100. */
-export function Milestone({ title, progress, status, children }) {
+/**
+ * Progress per part, one block per item, colored by its state: done, review, active, blocked, planned or skipped.
+ * Each of `parts` is `{ title, items, note }`, each item `{ label, state, note }`. `labels` renames states.
+ */
+export function Progress({ parts, labels }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const labelOf = (state) => labels?.[state] ?? words.states[state];
+    const totals = progressOf(parts.flatMap((part) => part.items));
+
     return (
-        <li>
-            <strong>{title}</strong>
-            <Meter value={progress} label={typeof title === 'string' ? title : 'Progress'} valueText={`${progress}%`} className="w-full" />
-            <span>{status}</span>
-            {children !== undefined && <small>{children}</small>}
+        <div className="report-progress">
+            <ul className="report-legend">
+                {totals.map(({ state, items }) => (
+                    <li key={state} data-state={state}>
+                        {labelOf(state)} <b>{items.length}</b>
+                    </li>
+                ))}
+            </ul>
+            <ul className="report-rows">
+                {parts.map((part, index) => {
+                    const groups = progressOf(part.items);
+                    const counted = groups.flatMap((group) => group.items);
+                    const skipped = part.items.filter((item) => item.state === 'skipped');
+                    const done = counted.filter((item) => item.state === 'done').length;
+                    const spoken = groups.map((group) => `${group.items.length} ${labelOf(group.state).toLowerCase()}`).join(', ');
+
+                    return (
+                        <li key={index} className="report-row-item">
+                            <div className="report-row-head">
+                                <strong>{part.title}</strong>
+                                <span className="report-progress-count">{words.progress(done, counted.length)}</span>
+                            </div>
+                            <div className="report-blocks" role="img" aria-label={spoken} data-dense={counted.length > 40 ? '' : undefined}>
+                                {counted.map((item, itemIndex) => (
+                                    <i key={itemIndex} data-state={item.state} title={`${item.label}: ${labelOf(item.state)}`} />
+                                ))}
+                            </div>
+                            {part.note !== undefined && <div className="report-row-body">{part.note}</div>}
+                            <Details title={spoken === '' ? labelOf('skipped') : spoken}>
+                                <ul className="report-progress-items">
+                                    {[...counted, ...skipped].map((item, itemIndex) => (
+                                        <li key={itemIndex} data-state={item.state}>
+                                            <span>{item.label}</span> <small>{labelOf(item.state)}</small>
+                                            {item.note !== undefined && <div>{item.note}</div>}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Details>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+}
+
+/* What changed, as a percentage and a trend; no trend when the values are equal or differ no more than `noise`. */
+function changeOf({ before, after, noise = 0 }, better) {
+    if (Math.abs(after - before) <= noise) {
+        return { percent: null, trend: undefined };
+    }
+
+    const percent = before === 0 ? null : ((after - before) / Math.abs(before)) * 100;
+
+    return {
+        percent: percent === null || Math.abs(percent) < 10 ? percent : Math.round(percent),
+        trend: after < before === (better === 'lower') ? 'good' : 'bad'
+    };
+}
+
+/**
+ * Two bars per measurement, before and after, each with its value. Each item is `{ label, before, after, note }`, and
+ * may set its own `format`, `better` (lower or higher) and `noise`, the difference that still counts as none. A pair
+ * scales to its own largest value, or with `shared` to the largest of all.
+ */
+export function Compare({ items, format = String, better = 'lower', shared = false, beforeLabel, afterLabel, label }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const largest = Math.max(0, ...items.flatMap((item) => [item.before, item.after]));
+
+    return (
+        <ul className="report-compare" aria-label={label}>
+            {items.map((item, index) => {
+                const top = shared ? largest : Math.max(item.before, item.after);
+                const write = item.format ?? format;
+                const { percent, trend } = changeOf(item, item.better ?? better);
+
+                const bars = [
+                    { name: beforeLabel ?? words.before, value: item.before, tone: 'before' },
+                    { name: afterLabel ?? words.after, value: item.after, tone: trend ?? 'same' }
+                ];
+
+                return (
+                    <li key={index}>
+                        <div className="report-compare-label">
+                            <span>
+                                {item.label}
+                                {item.note !== undefined && <small>{item.note}</small>}
+                            </span>
+                            {trend === undefined ? (
+                                <span className="report-muted">{item.before === item.after ? words.unchanged : words.withinNoise}</span>
+                            ) : (
+                                percent !== null && <span className={`report-${trend}`}>{`${percent > 0 ? '+' : ''}${formatPercent(percent)}`}</span>
+                            )}
+                        </div>
+                        <dl>
+                            {bars.map((bar) => (
+                                <div key={bar.tone}>
+                                    <dt>{bar.name}</dt>
+                                    <dd>
+                                        <i data-tone={bar.tone} style={{ width: `${top > 0 ? Math.max(0, (bar.value / top) * 100) : 0}%` }} />
+                                    </dd>
+                                    <dd>{write(bar.value)}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
+const EFFORTS = ['XS', 'S', 'M', 'L', 'XL'];
+
+/* Highest value first, then the least effort; what has neither keeps its place at the end. */
+function byWorth(left, right) {
+    const effortOf = (finding) => (EFFORTS.includes(finding.props.effort) ? EFFORTS.indexOf(finding.props.effort) : EFFORTS.length);
+
+    return (right.props.value ?? 0) - (left.props.value ?? 0) || effortOf(left) - effortOf(right);
+}
+
+/** Findings, the most worthwhile first whatever order they are written in. */
+export function Findings({ children }) {
+    return <ul className="report-rows">{Children.toArray(children).filter(isValidElement).sort(byWorth)}</ul>;
+}
+
+/**
+ * A finding: `value` from 1 to 5, `effort` as XS, S, M, L or XL, `end` for more labels. `children` say what is wrong,
+ * `fix` what solves it, `where` the places in the code, one or a list.
+ */
+export function Finding({ title, value, effort, end, fix, where, children }) {
+    const words = wordsOf(useContext(ReportContext).lang);
+    const places = where === undefined ? [] : [where].flat();
+
+    return (
+        <li className="report-row-item report-finding">
+            <div className="report-row-head">
+                <strong>{title}</strong>
+                <span className="report-row-end">
+                    {end}
+                    {value !== undefined && <Status tone={value >= 4 ? 'accent' : 'muted'}>{`${words.value} ${value}`}</Status>}
+                    {effort !== undefined && <Status>{`${words.effort} ${effort}`}</Status>}
+                </span>
+            </div>
+            <div className="report-row-body">
+                {children}
+                {fix !== undefined && (
+                    <div className="report-fix">
+                        <b>{words.fix}</b> {fix}
+                    </div>
+                )}
+                {places.length > 0 && (
+                    <div className="report-where">
+                        {places.map((place, index) => (
+                            <code key={index}>{place}</code>
+                        ))}
+                    </div>
+                )}
+            </div>
         </li>
+    );
+}
+
+/** A block that opens on a click, so a complete report still reads short. `open` shows it from the start. */
+export function Details({ title, open, children }) {
+    return (
+        <details className="report-details" open={open}>
+            <summary>{title}</summary>
+            <div className="report-details-body">{children}</div>
+        </details>
     );
 }
 
@@ -958,7 +1156,7 @@ export function Plot({ caption, xLabel, xFormat, children }) {
             {children}
             {caption !== undefined && <figcaption>{caption}</figcaption>}
             {values !== null && (
-                <details className="report-values">
+                <details className="report-details report-values">
                     <summary>{wordsOf(lang).values}</summary>
                     <div className="report-table">
                     <table>

@@ -1,4 +1,4 @@
-import { Card, Chart, Figure, Figures, Intro, Lead, Milestone, Milestones, Plot, Report, Row, Rows, Section, Status, Step, Steps } from 'html-report';
+import { Card, Chart, Figure, Figures, Intro, Lead, Plot, Progress, Report, Row, Rows, Section, Status, Step, Steps } from 'html-report';
 
 const weeks = [
     { week: 'w35', done: 3, planned: 4 },
@@ -10,6 +10,53 @@ const weeks = [
     { week: 'w41', done: 33, planned: 38 },
     { week: 'w42', done: 36, planned: 44 },
     { week: 'w43', done: 40, planned: 50 }
+];
+
+const milestones = [
+    {
+        title: 'Energiemeter uitlezen',
+        note: 'Opgeleverd 12 september.',
+        items: [
+            { label: 'P1-poort uitlezen', state: 'done' },
+            { label: 'Gas en water toevoegen', state: 'done' },
+            { label: 'Historie per kwartier bewaren', state: 'done' },
+            { label: 'Meterstanden controleren tegen de factuur', state: 'done' }
+        ]
+    },
+    {
+        title: 'Flows voor zonnepanelen',
+        note: 'Opgeleverd 10 oktober.',
+        items: [
+            { label: 'Kaart: opbrengst boven een grens', state: 'done' },
+            { label: 'Kaart: teruglevering begint', state: 'done' },
+            { label: 'Voorbeeldflow voor de boiler', state: 'done' },
+            { label: 'Kaart: verwachte opbrengst morgen', state: 'skipped', note: 'De weerdienst levert geen instraling per uur.' }
+        ]
+    },
+    {
+        title: 'Warmtepomp koppelen',
+        note: 'Gepland 7 november, verwacht 21 november.',
+        items: [
+            { label: 'Koppelen via de cloud-API', state: 'done' },
+            { label: 'Temperaturen uitlezen', state: 'done' },
+            { label: 'Storingen als melding', state: 'review', note: 'Gebouwd, wacht op een test met een echte storing.' },
+            { label: 'Stand van de boiler instellen', state: 'active' },
+            { label: 'Lokale API gebruiken', state: 'blocked', note: 'Wacht op de firmware van de leverancier.' },
+            { label: 'Verbruik per dag', state: 'planned' },
+            { label: 'Handleiding', state: 'planned' }
+        ]
+    },
+    {
+        title: 'Dashboard en inzichten',
+        note: 'Gepland 12 december.',
+        items: [
+            { label: 'Ontwerp van de startpagina', state: 'active' },
+            { label: 'Grafiek per dag, week en maand', state: 'planned' },
+            { label: 'Kosten per apparaat', state: 'planned' },
+            { label: 'Vergelijken met vorig jaar', state: 'planned' },
+            { label: 'Exporteren naar CSV', state: 'planned' }
+        ]
+    }
 ];
 
 export default (
@@ -25,26 +72,13 @@ export default (
             <p>Twee van de vier mijlpalen zijn af. De koppeling met de warmtepomp loopt twee weken uit, omdat de leverancier een firmware-update heeft uitgesteld.</p>
         </Lead>
         <Figures>
-            <Figure value="62%" label="gereed" delta="+18 punten" trend="good" />
+            <Figure value="9 / 19" label="onderdelen klaar" delta="+3" trend="good" />
             <Figure value="2 / 4" label="mijlpalen" />
             <Figure value="2 wk" label="uitloop" delta="1 risico" trend="bad" />
         </Figures>
 
         <Section title="Mijlpalen">
-            <Milestones>
-                <Milestone title="Energiemeter uitlezen" progress={100} status={<Status tone="ok">Klaar</Status>}>
-                    Opgeleverd 12 september
-                </Milestone>
-                <Milestone title="Flows voor zonnepanelen" progress={100} status={<Status tone="ok">Klaar</Status>}>
-                    Opgeleverd 10 oktober
-                </Milestone>
-                <Milestone title="Warmtepomp koppelen" progress={45} status={<Status tone="warn">Uitloop</Status>}>
-                    Gepland 7 november, verwacht 21 november
-                </Milestone>
-                <Milestone title="Dashboard en inzichten" progress={10} status={<Status>Op schema</Status>}>
-                    Gepland 12 december
-                </Milestone>
-            </Milestones>
+            <Progress parts={milestones} />
         </Section>
 
         <Section title="Tempo">

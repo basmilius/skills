@@ -66,7 +66,9 @@ to start from, each as source and built file:
 | --- | --- |
 | [performance.tsx](examples/performance.tsx) | Wide layout, three charts, notes in the margin |
 | [code-review.tsx](examples/code-review.tsx) | Code excerpts and a diff, verified and assumed findings, an open question as a card |
-| [status.tsx](examples/status.tsx) | Milestones with progress, pace against plan, risks, a decision as a card |
+| [status.tsx](examples/status.tsx) | `Progress` per milestone with the state of every item, pace against plan, risks, a decision as a card |
+| [improvements.tsx](examples/improvements.tsx) | Before and after with `Compare`, on a shared scale and per unit, how it was measured |
+| [audit.tsx](examples/audit.tsx) | In English: `Findings` sorted by value and effort, evidence behind a click, order of work |
 | [incident.tsx](examples/incident.tsx) | A timeline, a chart with the incident marked, a table of actions |
 | [disk-usage.tsx](examples/disk-usage.tsx) | In English: a `Ranking` of long paths, sizes with `formatBytes`, cleanup steps with a condition for done, a numbered diff |
 
@@ -119,11 +121,26 @@ or two per report at most.
   measurement) in the section of the claim it supports.
 - In a review, separate verified findings from assumptions and open questions, and
   tie each action to a condition for done (`Step done="..."`).
-- With measurements, keep units, conditions and sources. Mark superseded results as
-  historical instead of deleting them.
+- With measurements, keep units, conditions and sources. Show an improvement as before
+  and after with `Compare`, never as a percentage alone.
+- Keep a report short to read and complete. Put everything you found in it, the main
+  points in view and the rest behind `Details`; never drop results to make it compact.
 - Write direct prose in the language of the request; set `lang` to match (`nl` or
   `en`). Use the `unslop` skill for a final pass when it is available.
 - Copy the structure of an example, never its names, numbers or findings.
+
+## Update a report
+
+- Find the source by its URL: the id is in a `<report>.publish.json` next to the `.tsx`.
+  Edit that file, so the report keeps its URL and section ids.
+- The report reads as if it was written today. Take out what is built, solved or no
+  longer applies, and rewrite the lead, the figures and `meta` to match. Leave out a
+  change log and "new since" labels unless the user asks for them.
+- A report that follows work under way keeps what is finished: set its item in
+  `Progress` to `done`. Put the time of the update in `meta`, and update after every
+  change of state when the user asks to keep it current.
+- Check the claims you keep against the current code or data; an old finding may be
+  gone.
 
 ## Theme
 
@@ -135,8 +152,7 @@ host's appearance. Printing always uses light mode.
 ## Deliver and check
 
 Save the `.tsx` and the HTML where the user asks or in the project's existing report
-folder, and link to the HTML. When updating, edit the `.tsx`, keep the section ids
-and build again.
+folder, and link to the HTML.
 
 A mistake in the report fails the build with the file and line. Open the HTML in a
 browser to check it when the environment allows: both themes and a narrow window.
@@ -145,7 +161,8 @@ Report which checks you could not do.
 ## Publish
 
 Publish a report only when the user asks for it in this conversation; the URL is
-public for anyone who has it. Build first, then:
+public for anyone who has it. A request to update a report by its URL, or to keep a
+published report current, includes publishing the update. Build first, then:
 
 ```sh
 bun <this skill>/scripts/publish.ts report.html               # prints https://<domain>/<id>

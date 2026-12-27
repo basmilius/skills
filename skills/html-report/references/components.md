@@ -44,7 +44,10 @@ the block lists the model, the provider and when the report was built.
 | `Callout` | `tone` (`neutral` by default, `attention`, `error`) | A one-line message with an icon. `neutral` for context the reader needs, `attention` for a caveat (a measurement with a limit, data that is missing), `error` for something that blocks or failed. |
 | `Steps` + `Step` | `title`, `done` | Numbered actions. `done` says when an action counts as finished; it follows a "Done when" label, so write only the condition. |
 | `Checks` + `Check` | `status` (`done`, `failed`, `skipped`) | What was tested or verified. The status shows as a mark and is spelled out for screen readers. |
-| `Milestones` + `Milestone` | `title`, `progress` (0 to 100), `status` | Progress per milestone; `children` is the date line. |
+| `Findings` + `Finding` | `title`, `value` (1 to 5), `effort` (`XS` to `XL`), `end`, `fix`, `where` | Findings worth weighing against each other: an audit, a gap list, a backlog. `Findings` sorts them itself, highest value first and then least effort. `children` say what is wrong and what it costs, `fix` what solves it, `where` the places in the code (one string or a list). `end` takes more `Status` labels, such as a verdict. Say in an `Intro` what the values and efforts stand for. |
+| `Progress` | `parts`, `labels` | Work under way: one bar per part with one block per item, a legend with totals, and the items of each part behind a click. See [Progress](#progress). |
+| `Compare` | `items`, `format`, `better` (`lower`, `higher`), `shared`, `beforeLabel`, `afterLabel`, `label` | Before and after as two bars per measurement, with both values. See [Before and after](#before-and-after). |
+| `Details` | `title`, `open` | A block that opens on a click: evidence, smaller findings, conditions. The title says what is inside, with a count where there is one. Prints opened. |
 | `Events` + `Event` | `time`, `title`, `tone` | A timeline of moments, such as an incident. |
 | `Columns` + `Column` | `title` | Side-by-side lists or text, such as what went well and what did not. |
 | `Code` | `file`, `lang`, `start`, `highlight` | A code excerpt. `start` numbers the lines; `highlight` marks line numbers. |
@@ -67,11 +70,59 @@ The report styles plain HTML too: `<p>`, `<ul>`, `<ol>`, `<table>` (add `data-nu
 `<th>` and `<td>` for right-aligned numbers), `<code>`, `<a>`, `<h3>`. Utility classes:
 `report-muted`, `report-good`, `report-bad`.
 
+## Progress
+
+```jsx
+<Progress
+    parts={[
+        {
+            title: 'Connect the heat pump',
+            note: 'Planned November 7, expected November 21.',
+            items: [
+                { label: 'Read temperatures', state: 'done' },
+                { label: 'Report faults', state: 'review', note: 'Built, waits for a test with a real fault.' },
+                { label: 'Use the local API', state: 'blocked', note: 'Waits for the firmware.' },
+                { label: 'Usage per day', state: 'planned' }
+            ]
+        }
+    ]}
+/>
+```
+
+- States: `done`, `review` (built, not yet checked or merged), `active`, `blocked`, `planned`, and
+  `skipped` for what was dropped, which counts in neither the bar nor the total. Another
+  state fails the build.
+- `labels` renames states for one report: `labels={{ review: 'Waits for CI' }}`.
+- Say in the text around it what counts as done. For a single share of a whole without
+  items use a `Meter`.
+
+## Before and after
+
+```jsx
+<Compare
+    items={[
+        { label: 'Open a file', before: 241, after: 61, note: 'Median of 30 runs' },
+        { label: 'Start page', before: 1100, after: 1040, noise: 80 },
+        { label: 'Cache hits', before: 41, after: 93, format: (value) => `${value}%`, better: 'higher' }
+    ]}
+    format={(value) => `${formatNumber(value)} ms`}
+/>
+```
+
+- Use it for every pair of measurements instead of a bar of the percentage: the reader
+  wants to see both values. The change stands next to the label.
+- The after bar turns green or red by `better` (`lower` by default, also per item). `noise`
+  is the difference, in the unit of the values, that still counts as none.
+- Each pair fills its own scale, so units can differ per item. Set `shared` when all
+  items have the same unit and the reader compares them with each other.
+- `before` and `after` are single numbers. For a range give the median and put the range
+  in `note`.
+
 ## Numbers
 
 `formatNumber`, `formatDecimal` (one decimal), `formatRounded(value, decimals)`,
 `formatPercent` (takes 12.5 for 12.5%), `formatBytes` (steps of 1024, written as KB,
-MB, GB), `formatDuration` (milliseconds), `formatMoney(value, currency)`, `formatDay`
+MB, GB), `formatDuration` (takes milliseconds, writes whole seconds, minutes and hours; write anything under a few seconds yourself, as `${formatNumber(value)} ms`), `formatMoney(value, currency)`, `formatDay`
 and `formatDayWithYear` write in the language of the report, also when called while
 the report's elements are created. Use them rather than `toLocaleString`, and keep one
 unit per report.
