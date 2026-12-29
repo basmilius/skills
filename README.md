@@ -37,7 +37,7 @@ Add `--global` to make the skills available across projects. To browse the avail
 | [flux-ui](skills/flux-ui/SKILL.md) | Vue 3 interfaces with the `@flux-ui` component, application and statistics libraries. |
 | [basmilius](skills/basmilius/SKILL.md) | Helpers, DTOs, services and Vue app conventions for `@basmilius/utils`, `http-client` and `common`. |
 | [test-audit](skills/test-audit/SKILL.md) | Gate new tests and audit duplicate coverage, implementation coupling and unnecessary test-only production code. |
-| [council](skills/council/SKILL.md) | Review by models of different providers (Opus and Sol by default) as delegated Ruimte tasks, in rounds until all are satisfied. |
+| [council](skills/council/SKILL.md) | Review by models of different providers (Astra and Neon by default) as delegated Ruimte tasks, in rounds until all are satisfied. |
 
 The Vue skills work with any component library. Add `flux-ui` when the project uses Flux and `basmilius` when it uses the corresponding packages.
 
